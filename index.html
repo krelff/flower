@@ -6,13 +6,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1d0610}
 body{background:radial-gradient(circle at 50% 38%,#4a1228,#1d0610 75%);font-family:monospace}
 canvas{position:fixed;inset:0;width:100%;height:100%}
 h1{position:fixed;top:calc(env(safe-area-inset-top,0px) + 18px);width:100%;text-align:center;margin:0;color:#e8c9d2;font:18px monospace}
-#win{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);background:#14101aee;border-radius:12px;padding:10px;color:#cfc6dc;font-size:10px;line-height:15px}
-#bar{color:#887f99;margin-bottom:6px}#code{height:90px;overflow:hidden;white-space:pre;margin:0}
+#win{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);background:#15111cf2;border:1px solid #ffffff18;border-radius:12px;padding:10px;color:#cfc6dc;font-size:10px;line-height:16px;box-shadow:0 8px 30px #0008}
+#bar{color:#887f99;margin-bottom:6px;display:flex;justify-content:space-between}#code{height:112px;overflow:hidden;white-space:pre;margin:0}
+.n{color:#5d566c;display:inline-block;width:22px}.k{color:#ff7ab2}.s{color:#9fe0a0}.d{color:#f7b267}.on{background:#ffffff12;display:inline-block;width:100%}
 </style></head><body>
 <canvas id="c"></canvas><h1 id="t"></h1>
-<div id="win"><div id="bar">🔴🟡🟢 bloom.py</div><pre id="code"></pre></div>
+<div id="win"><div id="bar"><span>🔴🟡🟢&nbsp; bloom.py — main()</span><span>✕</span></div><pre id="code"></pre></div>
 <script>
 const PY=`import math
+from screen import Screen
 
 LAYERS = [(3, 0.40), (4, 0.58), (5, 0.76), (6, 0.94), (7, 1.10)]
 WORD = "длятебя"
@@ -24,18 +26,44 @@ def ease(x):
 def petal(layer, i, u, v, bloom):
     k, length = LAYERS[layer]
     phi = 2 * math.pi * i / k + layer * 0.9
-    a = 0.1 + (0.2 + layer * 0.24) * bloom + 0.5 * u * u * bloom
-    width = length * 0.7 * math.sin(math.pi * (0.1 + 0.72 * u))
-    return rotate(phi, u * length, a, v * width)
+    tilt = 0.1 + (0.2 + layer * 0.24) * bloom
+    a = tilt + 0.5 * u * u * bloom
+    width = length * math.sin(math.pi * u) ** 0.75
+    return rotate(phi, along(u * length, a), v * width)
+
+def shade(normal, light=(-0.45, -0.70, 0.55)):
+    diffuse = max(0.0, dot(normal, light))
+    rim = (1 - abs(normal.y)) ** 2 * 0.35
+    return 0.10 + 0.78 * diffuse + rim
+
+def render(screen, t):
+    bloom = ease((t - 0.7) / 4.3)
+    for layer, (k, _) in enumerate(LAYERS):
+        for i in range(k):
+            for u, v in grid(16, 13):
+                p, n = petal(layer, i, u, v, bloom)
+                x, y = project(p, yaw=t * 0.45)
+                screen.put(x, y, WORD, pink(shade(n)))
+    screen.glow(radius=5, strength=0.55)
+
+def dissolve(screen, dt):
+    for p in screen.particles():
+        p.vx += 60 * dt
+        p.x += p.vx * dt
+        p.y += math.sin(p.phase) * 18 * dt
+        p.fade(1.7)
 
 def main():
     screen = Screen(title="для тебя:")
     while screen.open:
-        render(screen, screen.time % 15)
+        t = screen.time % 15
+        render(screen, t) if t < 10.6 else dissolve(screen, 1 / 60)
         screen.flip(fps=60)
 
-main()
-`.split("\n");
+if __name__ == "__main__":
+    main()`.split("\n");
+const hi=l=>l.replace(/(".*?")|\b(import|from|def|return|for|in|while|if|else)\b|\b(\d+\.?\d*)\b/g,
+  (m,str,kw,num)=>`<span class="${str?"s":kw?"k":"d"}">${m}</span>`);
 const c=document.getElementById("c"),g=c.getContext("2d");
 const LAYERS=[[3,.4],[4,.58],[5,.76],[6,.94],[7,1.1]],WORD="длятебя";
 let W,H;
@@ -43,41 +71,55 @@ function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W
 addEventListener("resize",size);size();
 const fall=Array.from({length:18},()=>[Math.random(),Math.random(),2+Math.random()*4,Math.random()*6]);
 const ease=x=>{x=Math.min(Math.max(x,0),1);return x*x*(3-2*x)};
+const glow=document.createElement("canvas"),gg=glow.getContext("2d");
 function frame(ms){
-  const s=ms/1000,t=s%15,bloom=ease((t-.5)/5),gone=ease((t-12.5)/2);
+  const s=ms/1000,t=s%15,bloom=ease((t-.7)/4.3),d=Math.max(t-10.6,0);
   g.clearRect(0,0,W,H);
-  const R=Math.min(W*.4,H*.24),cx=W/2,cy=H*.4,cw=5,ch=6,cells=new Map();
-  const yaw=s*.35,P=.6,cp=Math.cos(P),sp=Math.sin(P);
+  const R=Math.min(W*.43,H*.25),cx=W/2,cy=H*.38,cw=4,ch=5,cells=new Map();
+  const yaw=t*.45,P=.55,cp=Math.cos(P),sp=Math.sin(P);
   LAYERS.forEach(([k,len],l)=>{for(let i=0;i<k;i++){
     const phi=6.283*i/k+l*.9+yaw,co=Math.cos(phi),si=Math.sin(phi);
-    for(let a=0;a<=22;a++){const u=a/22;
-      const tilt=.1+(.2+l*.24)*bloom+.5*u*u*bloom,w=len*.7*Math.sin(3.1416*(.1+.72*u));
-      for(let b=-14;b<=14;b++){const v=b/14;
-        const r=len*u*Math.sin(tilt),h=len*u*Math.cos(tilt)+.18*v*v*w-l*.08,side=v*w*.85;
+    for(let a=0;a<=34;a++){const u=a/34;
+      const tilt=.1+(.2+l*.24)*bloom+.5*u*u*bloom,w=len*.72*Math.sin(3.1416*(.1+.72*u));
+      for(let b=-20;b<=20;b++){const v=b/20,e=Math.abs(v);
+        const r=len*u*Math.sin(tilt),h=len*u*Math.cos(tilt)+.2*v*v*w-l*.08,side=v*w*.85;
         const X=r*co-side*si,Z=r*si+side*co;
         const x=Math.round((cx+X*R)/cw),y=Math.round((cy+(Z*cp-h*sp)*R)/ch),z=h*cp+Z*sp;
         const key=x*1000+y,old=cells.get(key);
         if(!old||z>old[2]){
-          const edge=u>.9||Math.abs(v)>.88;
-          const light=18+u*30+co*7+(edge?22:0);
-          cells.set(key,[x,y,z,light]);
+          let L=14+u*32+co*9-si*5;
+          if(u>.93||e>.9)L+=28;else if(u>.84||e>.76)L-=11;
+          cells.set(key,[x,y,z,Math.round(L)]);
         }
       }
     }
   }});
-  g.font="bold 8px monospace";g.globalAlpha=(1-gone)*ease(t/1);
+  g.font="bold 6px monospace";g.textAlign="center";
+  const show=ease((t-.5)/.8);
   for(const [x,y,,L] of cells.values()){
-    g.fillStyle=`hsl(345 72% ${L}%)`;
-    g.fillText(WORD[(x+y*3)%WORD.length],x*cw+gone*(x*cw-cx)*.8,y*ch+gone*(y*ch-cy)*.8+gone*gone*120);
+    const q=(x*37+y*91)%100/100,age=Math.max(d-q*1.2,0);
+    const alpha=show*Math.max(1-age/1.7,0);
+    if(!alpha)continue;
+    g.globalAlpha=alpha;g.fillStyle=`hsl(${L>55?350:343} 75% ${L}%)`;
+    g.fillText(WORD[(x+y*3)%WORD.length],x*cw+30*age*age,y*ch+Math.sin(age*3+q*6)*18*age);
   }
+  if(d<1){g.globalAlpha=show*(1-d);g.fillStyle="#f4c35a";
+    for(let i=0;i<14;i++){const a=i*2.4+yaw,r=Math.sqrt(i)*2.2;g.fillText("*",cx+Math.cos(a)*r,cy+Math.sin(a)*r*.8-R*.1*cp)}}
+  // свечение: уменьшенная копия поверх
+  glow.width=W/8;glow.height=H/8;gg.drawImage(c,0,0,glow.width,glow.height);
+  g.globalCompositeOperation="lighter";g.globalAlpha=.55;g.drawImage(glow,0,0,W,H);
+  g.globalCompositeOperation="source-over";
   g.globalAlpha=.7;g.fillStyle="#c9506e";
   for(const [x,y,r,p] of fall){
     g.beginPath();g.ellipse(x*W+Math.sin(s+p)*20,(y*H+s*r*7)%H,r,r*.6,s+p,0,6.3);g.fill();
   }
   g.globalAlpha=1;
-  document.getElementById("t").textContent="для тебя:".slice(0,Math.floor(s*6))+(s%1<.5?"|":" ");
-  const n=Math.floor(s*2.5)%PY.length;
-  document.getElementById("code").textContent=PY.concat(PY).slice(n,n+6).join("\n");
+  document.getElementById("t").textContent="для тебя:".slice(0,Math.floor(t*6))+(t<3&&s%1<.5?"|":"");
+  const at=name=>PY.findIndex(l=>l.startsWith("def "+name));
+  const [from,to]=t<.7?[at("main"),PY.length]:t<3?[at("petal"),at("shade")]:t<5?[at("shade"),at("render")]:t<10.6?[at("render"),at("dissolve")]:[at("dissolve"),PY.length];
+  const cur=from+Math.floor(s*3)%(to-from),top=Math.max(0,Math.min(cur-3,PY.length-7));
+  document.getElementById("code").innerHTML=PY.slice(top,top+7).map((l,i)=>
+    `<span class="${top+i==cur?"on":""}"><span class="n">${top+i+1}</span>${hi(l)}</span>`).join("\n");
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
