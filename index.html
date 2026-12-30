@@ -1,0 +1,84 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>для тебя 🌸</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1d0610}
+body{background:radial-gradient(circle at 50% 38%,#4a1228,#1d0610 75%);font-family:monospace}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+h1{position:fixed;top:calc(env(safe-area-inset-top,0px) + 18px);width:100%;text-align:center;margin:0;color:#e8c9d2;font:18px monospace}
+#win{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);background:#14101aee;border-radius:12px;padding:10px;color:#cfc6dc;font-size:10px;line-height:15px}
+#bar{color:#887f99;margin-bottom:6px}#code{height:90px;overflow:hidden;white-space:pre;margin:0}
+</style></head><body>
+<canvas id="c"></canvas><h1 id="t"></h1>
+<div id="win"><div id="bar">🔴🟡🟢 bloom.py</div><pre id="code"></pre></div>
+<script>
+const PY=`import math
+
+LAYERS = [(3, 0.40), (4, 0.58), (5, 0.76), (6, 0.94), (7, 1.10)]
+WORD = "длятебя"
+
+def ease(x):
+    x = min(max(x, 0), 1)
+    return x * x * (3 - 2 * x)
+
+def petal(layer, i, u, v, bloom):
+    k, length = LAYERS[layer]
+    phi = 2 * math.pi * i / k + layer * 0.9
+    a = 0.1 + (0.2 + layer * 0.24) * bloom + 0.5 * u * u * bloom
+    width = length * 0.7 * math.sin(math.pi * (0.1 + 0.72 * u))
+    return rotate(phi, u * length, a, v * width)
+
+def main():
+    screen = Screen(title="для тебя:")
+    while screen.open:
+        render(screen, screen.time % 15)
+        screen.flip(fps=60)
+
+main()
+`.split("\n");
+const c=document.getElementById("c"),g=c.getContext("2d");
+const LAYERS=[[3,.4],[4,.58],[5,.76],[6,.94],[7,1.1]],WORD="длятебя";
+let W,H;
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener("resize",size);size();
+const fall=Array.from({length:18},()=>[Math.random(),Math.random(),2+Math.random()*4,Math.random()*6]);
+const ease=x=>{x=Math.min(Math.max(x,0),1);return x*x*(3-2*x)};
+function frame(ms){
+  const s=ms/1000,t=s%15,bloom=ease((t-.5)/5),gone=ease((t-12.5)/2);
+  g.clearRect(0,0,W,H);
+  const R=Math.min(W*.4,H*.24),cx=W/2,cy=H*.4,cw=5,ch=6,cells=new Map();
+  const yaw=s*.35,P=.6,cp=Math.cos(P),sp=Math.sin(P);
+  LAYERS.forEach(([k,len],l)=>{for(let i=0;i<k;i++){
+    const phi=6.283*i/k+l*.9+yaw,co=Math.cos(phi),si=Math.sin(phi);
+    for(let a=0;a<=22;a++){const u=a/22;
+      const tilt=.1+(.2+l*.24)*bloom+.5*u*u*bloom,w=len*.7*Math.sin(3.1416*(.1+.72*u));
+      for(let b=-14;b<=14;b++){const v=b/14;
+        const r=len*u*Math.sin(tilt),h=len*u*Math.cos(tilt)+.18*v*v*w-l*.08,side=v*w*.85;
+        const X=r*co-side*si,Z=r*si+side*co;
+        const x=Math.round((cx+X*R)/cw),y=Math.round((cy+(Z*cp-h*sp)*R)/ch),z=h*cp+Z*sp;
+        const key=x*1000+y,old=cells.get(key);
+        if(!old||z>old[2]){
+          const edge=u>.9||Math.abs(v)>.88;
+          const light=18+u*30+co*7+(edge?22:0);
+          cells.set(key,[x,y,z,light]);
+        }
+      }
+    }
+  }});
+  g.font="bold 8px monospace";g.globalAlpha=(1-gone)*ease(t/1);
+  for(const [x,y,,L] of cells.values()){
+    g.fillStyle=`hsl(345 72% ${L}%)`;
+    g.fillText(WORD[(x+y*3)%WORD.length],x*cw+gone*(x*cw-cx)*.8,y*ch+gone*(y*ch-cy)*.8+gone*gone*120);
+  }
+  g.globalAlpha=.7;g.fillStyle="#c9506e";
+  for(const [x,y,r,p] of fall){
+    g.beginPath();g.ellipse(x*W+Math.sin(s+p)*20,(y*H+s*r*7)%H,r,r*.6,s+p,0,6.3);g.fill();
+  }
+  g.globalAlpha=1;
+  document.getElementById("t").textContent="для тебя:".slice(0,Math.floor(s*6))+(s%1<.5?"|":" ");
+  const n=Math.floor(s*2.5)%PY.length;
+  document.getElementById("code").textContent=PY.concat(PY).slice(n,n+6).join("\n");
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
